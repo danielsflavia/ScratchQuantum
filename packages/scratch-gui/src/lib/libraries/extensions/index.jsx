@@ -46,6 +46,9 @@ import gdxforInsetIconURL from './gdxfor/gdxfor-small.svg';
 import gdxforConnectionIconURL from './gdxfor/gdxfor-illustration.svg';
 import gdxforConnectionSmallIconURL from './gdxfor/gdxfor-small.svg';
 
+import quantumSortingIconURL from './quantum-sorting/quantum-sorting-icon.svg';
+import quantumSortingInsetIconURL from './quantum-sorting/quantum-sorting-small.svg';
+
 export default [
     {
         name: (
@@ -389,5 +392,29 @@ export default [
             />
         ),
         helpLink: 'https://scratch.mit.edu/wedo'
+    },
+    {
+        name: (
+            <FormattedMessage
+                defaultMessage="Quantum Sorting Lab"
+                description="Name for the 'Quantum Sorting Lab' extension"
+                id="gui.extension.quantumSorting.name"
+            />
+        ),
+        extensionId: 'quantumSorting',
+        iconURL: quantumSortingIconURL,
+        insetIconURL: quantumSortingInsetIconURL,
+        description: (
+            <FormattedMessage
+                defaultMessage="Learn quantum computing concepts through sorting! Explore superposition, probability, and measurement."
+                description="Description for the 'Quantum Sorting Lab' extension"
+                id="gui.extension.quantumSorting.description"
+            />
+        ),
+        featured: true,
+        disabled: false,
+        internetConnectionRequired: false,
+        bluetoothRequired: false,
+        collisionDetected: false,
     }
 ];
