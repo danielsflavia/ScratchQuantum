@@ -434,11 +434,14 @@ export default [
         extensionId: 'quantumCracker',
         iconURL: quantumSortingIconURL,
         insetIconURL: quantumSortingInsetIconURL,
-        description: 'Race a classical vs quantum computer to crack a password!',
+        description: 'Race classical vs quantum to crack a password!',
         featured: true,
         disabled: false,
         internetConnectionRequired: false,
         bluetoothRequired: false,
         collisionDetected: false,
+    }
+];
+,
     }
 ];
