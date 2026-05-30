@@ -440,8 +440,18 @@ export default [
         internetConnectionRequired: false,
         bluetoothRequired: false,
         collisionDetected: false,
+    },
+    {
+        name: 'Post Quantum Cryptology',
+        extensionId: 'postQuantumCryptology',
+        iconURL: quantumSortingIconURL,
+        insetIconURL: quantumSortingInsetIconURL,
+        description: 'Protect secret data with encryption and stronger hashing — see why bigger hash bits keep quantum computers out!',
+        featured: true,
+        disabled: false,
+        internetConnectionRequired: false,
+        bluetoothRequired: false,
+        collisionDetected: false,
     }
 ];
-,
-    }
-];
+

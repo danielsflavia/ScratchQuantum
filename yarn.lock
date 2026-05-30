@@ -2017,7 +2017,7 @@
   resolved "https://registry.npmjs.org/@scratch/paper/-/paper-0.11.20221201200345.tgz"
   integrity sha512-I3BZNrHeaQJt2H6TD7HGsuBKJPDDF/BIDOaRvnN7Gj/QBRvpSaRK8JAmzcrRHZ+AqNtKrG50eOkS/acMjTw3rw==
 
-"@scratch/scratch-gui@file:/Users/flaviadaniels/ScratchQuantum/packages/scratch-gui":
+"@scratch/scratch-gui@file:/Users/garrettboag/Desktop/QuantumTestCode/ScratchQuantum/packages/scratch-gui":
   version "11.2.0-svg-sanitization.2"
   resolved "file:packages/scratch-gui"
   dependencies:
@@ -2086,7 +2086,7 @@
     wav-encoder "1.3.0"
     xhr "2.6.0"
 
-"@scratch/scratch-render@11.2.0-svg-sanitization.2", "@scratch/scratch-render@file:/Users/flaviadaniels/ScratchQuantum/packages/scratch-render":
+"@scratch/scratch-render@11.2.0-svg-sanitization.2", "@scratch/scratch-render@file:/Users/garrettboag/Desktop/QuantumTestCode/ScratchQuantum/packages/scratch-render":
   version "11.2.0-svg-sanitization.2"
   resolved "file:packages/scratch-render"
   dependencies:
@@ -2099,7 +2099,7 @@
     raw-loader "0.5.1"
     twgl.js "4.24.0"
 
-"@scratch/scratch-svg-renderer@11.2.0-svg-sanitization.2", "@scratch/scratch-svg-renderer@file:/Users/flaviadaniels/ScratchQuantum/packages/scratch-svg-renderer":
+"@scratch/scratch-svg-renderer@11.2.0-svg-sanitization.2", "@scratch/scratch-svg-renderer@file:/Users/garrettboag/Desktop/QuantumTestCode/ScratchQuantum/packages/scratch-svg-renderer":
   version "11.2.0-svg-sanitization.2"
   resolved "file:packages/scratch-svg-renderer"
   dependencies:
@@ -2111,7 +2111,7 @@
     minilog "3.1.0"
     transformation-matrix "1.15.3"
 
-"@scratch/scratch-vm@11.2.0-svg-sanitization.2", "@scratch/scratch-vm@file:/Users/flaviadaniels/ScratchQuantum/packages/scratch-vm":
+"@scratch/scratch-vm@11.2.0-svg-sanitization.2", "@scratch/scratch-vm@file:/Users/garrettboag/Desktop/QuantumTestCode/ScratchQuantum/packages/scratch-vm":
   version "11.2.0-svg-sanitization.2"
   resolved "file:packages/scratch-vm"
   dependencies:
@@ -4431,7 +4431,7 @@ buffer-xor@^1.0.3:
   resolved "https://registry.npmjs.org/buffer-xor/-/buffer-xor-1.0.3.tgz"
   integrity sha512-571s0T7nZWK6vB67HI5dyUF7wXiNcfaPPPTl6zYCNApANjIvYJTg7hlud/+cJpdAhS7dVzqMLmfhfHR3rAcOjQ==
 
-buffer@^4.3.0, buffer@6.0.3:
+buffer@^4.3.0:
   version "4.9.2"
   resolved "https://registry.npmjs.org/buffer/-/buffer-4.9.2.tgz"
   integrity sha512-xq+q3SRMOxGivLhBNaUdC64hDTQwejJ+H0T/NB1XMtTVEwNTrfFF3gAxiyW0Bu/xWEGhjVKgUcMhCrUy2+uCWg==
@@ -4447,6 +4447,14 @@ buffer@^5.2.1:
   dependencies:
     base64-js "^1.3.1"
     ieee754 "^1.1.13"
+
+buffer@6.0.3:
+  version "6.0.3"
+  resolved "https://registry.npmjs.org/buffer/-/buffer-6.0.3.tgz"
+  integrity sha512-FTiCpNxtwiZZHEZbcbTIcZjERVICn9yq/pDFkTl95/AxzD1naBctN7YO68riM/gLSDY7sdrMby8hofADYuuqOA==
+  dependencies:
+    base64-js "^1.3.1"
+    ieee754 "^1.2.1"
 
 builtin-modules@^1.0.0:
   version "1.1.1"
@@ -4848,7 +4856,7 @@ chokidar@^3.3.0, chokidar@^3.6.0:
   optionalDependencies:
     fsevents "~2.3.2"
 
-chownr@^2.0.0:
+chownr@^2.0.0, chownr@^3.0.0:
   version "2.0.0"
   resolved "https://registry.npmjs.org/chownr/-/chownr-2.0.0.tgz"
   integrity sha512-bIomtDF5KGpdogkLd9VspvFzk9KfpyyGlS8YFVZl7TGPBHL5snIOnxeshwVgPteQ9b4Eydl+pVbIyE1DcvCWgQ==
@@ -12140,7 +12148,7 @@ minipass@^5.0.0:
   resolved "https://registry.npmjs.org/minipass/-/minipass-5.0.0.tgz"
   integrity sha512-3FnjYuehv9k6ovOEbyOswadCDPX1piCfhV8ncmYtHOjuPwylVWsghTLo7rabjC3Rx5xD4HDx8Wm1xnMF7S5qFQ==
 
-minizlib@^2.1.1, minizlib@^2.1.2:
+minizlib@^2.1.1, minizlib@^2.1.2, minizlib@^3.1.0:
   version "2.1.2"
   resolved "https://registry.npmjs.org/minizlib/-/minizlib-2.1.2.tgz"
   integrity sha512-bAxsR8BVfj60DWXHE3u30oHzfl4G7khkSuPW+qvpd7jFRHm7dLxOjUk1EHACJ/hxLY8phGJ0YhYHZo7jil7Qdg==
@@ -18651,7 +18659,7 @@ yallist@^3.0.2:
   resolved "https://registry.npmjs.org/yallist/-/yallist-3.1.1.tgz"
   integrity sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==
 
-yallist@^4.0.0:
+yallist@^4.0.0, yallist@^5.0.0:
   version "4.0.0"
   resolved "https://registry.npmjs.org/yallist/-/yallist-4.0.0.tgz"
   integrity sha512-3wdGidZyq5PB084XLES5TpOSRA3wjXAlIWMhum2kRcv/41Sn2emQ0dycQW4uZXLejwKvg6EsvbdlVL+FYEct7A==
