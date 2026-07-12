@@ -3,6 +3,7 @@ const BlockType = require('../../extension-support/block-type');
 const TargetType = require('../../extension-support/target-type');
 const Cast = require('../../util/cast');
 const formatMessage = require('format-message');
+const Sprite = require('../../sprites/sprite');
 
 /**
  * Icon svg for the extension
@@ -10,11 +11,28 @@ const formatMessage = require('format-message');
  */
 const blockIconURI = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxNiIgZmlsbD0iIzlCNEQ5NiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiLz48Y2lyY2xlIGN4PSIxNCIgY3k9IjE0IiByPSIyIiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iMjYiIGN5PSIxNCIgcj0iMiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iMjYiIHI9IjIiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIyNiIgY3k9IjI2IiByPSIyIiBmaWxsPSIjZmZmIi8+PHBvbHlsaW5lIHBvaW50cz0iMjAgMTAgMjAgMzAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyIi8+PHBvbHlsaW5lIHBvaW50cz0iMTAgMjAgMzAgMjAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+';
 
+// Bin grid: each bin holds sorted balls in a 4-wide grid, filling the bottom row first.
+const GRID_COLS = 4;
+const GRID_ROWS = 2;
+const CELL_SIZE = 48;
+
+// How long "classically sort ball" pauses the script before the next block
+// runs, so kids can actually watch each ball move one at a time.
+const CLASSICAL_SORT_DELAY_MS = 500;
+
+// "Calculate Probability" fades the correct-bin sprite in and the wrong-bin
+// phantom out over this many calls, starting from this many-percent ghost.
+const SUPERPOSITION_STEPS = 3;
+const SUPERPOSITION_START_GHOST = 50;
+
+// How long "Calculate Probability" pauses the script before the next block
+// runs, so kids can watch each step of the fade happen.
+const CALCULATE_PROBABILITY_DELAY_MS = 500;
+
 class Scratch3QuantumSorting {
-    constructor(runtime) {
+    constructor (runtime) {
         this.runtime = runtime;
         this.gameState = {
-            mode: 'classical',
             balls: [],
             bins: {
                 red: [],
@@ -23,31 +41,30 @@ class Scratch3QuantumSorting {
             score: 0,
             measurements: 0,
             binSprites: {},
-            ballSprites: {}
+            ballSprites: {},
+            phantomSprites: {}
         };
-        
-        this.probabilityMatrix = {
-            red: { red: 0.95, blue: 0.05 },
-            blue: { red: 0.05, blue: 0.95 }
-        };
-        
-        // Bin positions on stage
+
+        // Bin centers on stage - grid slots are laid out relative to these.
         this.binPositions = {
-            red: { x: -150, y: -30 },
-            blue: { x: 150, y: -30 }
+            red: {x: -130, y: -60},
+            blue: {x: 130, y: -60}
         };
-        
-        // Starting positions for balls
-        this.ballStartPositions = [];
-        for (let i = 0; i < 20; i++) {
-            this.ballStartPositions.push({
-                x: -200 + (i * 25),
-                y: 100
-            });
-        }
+
+        // Scattered starting positions for the 8 balls, above the bins.
+        this.ballStartPositions = [
+            {x: -190, y: 110},
+            {x: -80, y: 150},
+            {x: -30, y: 95},
+            {x: 60, y: 145},
+            {x: 150, y: 100},
+            {x: -140, y: 55},
+            {x: 95, y: 55},
+            {x: 190, y: 150}
+        ];
     }
 
-    getInfo() {
+    getInfo () {
         return {
             id: 'quantumSorting',
             name: formatMessage({
@@ -58,130 +75,60 @@ class Scratch3QuantumSorting {
             blockIconURI: blockIconURI,
             blocks: [
                 {
-                    opcode: 'initGame',
+                    opcode: 'createBalls',
                     blockType: BlockType.COMMAND,
                     text: formatMessage({
-                        id: 'quantumSorting.initGame',
-                        default: 'initialize quantum sorting game with [COUNT] balls',
-                        description: 'Initialize game with specified number of balls'
-                    }),
-                    arguments: {
-                        COUNT: {
-                            type: ArgumentType.NUMBER,
-                            defaultValue: 10
-                        }
-                    }
-                },
-                {
-                    opcode: 'createVisualElements',
-                    blockType: BlockType.COMMAND,
-                    text: formatMessage({
-                        id: 'quantumSorting.createVisualElements',
-                        default: 'create sorting bins and balls',
-                        description: 'Create visual elements for sorting'
+                        id: 'quantumSorting.createBalls',
+                        default: 'create 4 red balls and 4 blue balls',
+                        description: 'Create the 8 sorting balls, 4 of each color'
                     }),
                     arguments: {}
                 },
                 {
-                    opcode: 'setMode',
+                    opcode: 'createBins',
                     blockType: BlockType.COMMAND,
                     text: formatMessage({
-                        id: 'quantumSorting.setMode',
-                        default: 'set mode to [MODE]',
-                        description: 'Set the game mode to classical or quantum'
+                        id: 'quantumSorting.createBins',
+                        default: 'create red bin and blue bin',
+                        description: 'Create the two sorting bins'
                     }),
-                    arguments: {
-                        MODE: {
-                            type: ArgumentType.STRING,
-                            menu: 'modeMenu',
-                            defaultValue: 'classical'
-                        }
-                    }
+                    arguments: {}
                 },
                 {
                     opcode: 'classicalSort',
                     blockType: BlockType.COMMAND,
                     text: formatMessage({
                         id: 'quantumSorting.classicalSort',
-                        default: 'classically sort ball [BALL_ID] to [BIN]',
-                        description: 'Sort a ball to a bin in classical mode'
+                        default: 'classically sort ball [BALL_ID]',
+                        description: 'Check a ball\'s real color and put it into the matching bin'
                     }),
                     arguments: {
                         BALL_ID: {
                             type: ArgumentType.NUMBER,
                             defaultValue: 1
-                        },
-                        BIN: {
-                            type: ArgumentType.STRING,
-                            menu: 'binMenu',
-                            defaultValue: 'red'
                         }
                     },
                     filter: [TargetType.SPRITE]
                 },
                 {
-                    opcode: 'createSuperposition',
+                    opcode: 'superposeAllBalls',
                     blockType: BlockType.COMMAND,
                     text: formatMessage({
-                        id: 'quantumSorting.createSuperposition',
-                        default: 'put ball [BALL_ID] into superposition',
-                        description: 'Put a ball into quantum superposition'
+                        id: 'quantumSorting.superposeAllBalls',
+                        default: 'put all balls into superposition',
+                        description: 'Put every ball into superposition across both bins at once'
                     }),
-                    arguments: {
-                        BALL_ID: {
-                            type: ArgumentType.NUMBER,
-                            defaultValue: 1
-                        }
-                    },
-                    filter: [TargetType.SPRITE]
+                    arguments: {}
                 },
                 {
-                    opcode: 'updateQuantumState',
+                    opcode: 'calculateProbability',
                     blockType: BlockType.COMMAND,
                     text: formatMessage({
-                        id: 'quantumSorting.updateQuantumState',
-                        default: 'evolve quantum state for ball [BALL_ID]',
-                        description: 'Evolve the quantum state of a ball'
+                        id: 'quantumSorting.calculateProbability',
+                        default: 'Calculate Probability',
+                        description: 'Advance every superposed ball one step toward its correct bin'
                     }),
-                    arguments: {
-                        BALL_ID: {
-                            type: ArgumentType.NUMBER,
-                            defaultValue: 1
-                        }
-                    },
-                    filter: [TargetType.SPRITE]
-                },
-                {
-                    opcode: 'measureAllBalls',
-                    blockType: BlockType.REPORTER,
-                    text: formatMessage({
-                        id: 'quantumSorting.measureAllBalls',
-                        default: 'measure all balls and return correct count',
-                        description: 'Measure all balls and get correct count'
-                    }),
-                    arguments: {},
-                    filter: [TargetType.SPRITE]
-                },
-                {
-                    opcode: 'positionBall',
-                    blockType: BlockType.COMMAND,
-                    text: formatMessage({
-                        id: 'quantumSorting.positionBall',
-                        default: 'position ball [BALL_ID] at bin [BIN]',
-                        description: 'Position a ball at a bin'
-                    }),
-                    arguments: {
-                        BALL_ID: {
-                            type: ArgumentType.NUMBER,
-                            defaultValue: 1
-                        },
-                        BIN: {
-                            type: ArgumentType.STRING,
-                            menu: 'binMenu',
-                            defaultValue: 'red'
-                        }
-                    },
-                    filter: [TargetType.SPRITE]
+                    arguments: {}
                 },
                 {
                     opcode: 'getBallPosition',
@@ -271,167 +218,70 @@ class Scratch3QuantumSorting {
                 }
             ],
             menus: {
-                modeMenu: {
-                    acceptReporters: true,
-                    items: ['classical', 'quantum']
-                },
                 binMenu: {
                     acceptReporters: true,
                     items: ['red', 'blue']
-                },
-                colorMenu: {
-                    acceptReporters: true,
-                    items: ['red', 'blue']
                 }
             }
         };
     }
 
-    initGame(args) {
-        const count = Math.min(Math.max(1, Cast.toNumber(args.COUNT)), 20);
-        
-        this.gameState.balls = [];
-        for (let i = 0; i < count; i++) {
-            const isRed = Math.random() < 0.5;
-            this.gameState.balls.push({
-                id: i + 1,
-                color: isRed ? 'red' : 'blue',
-                correctBin: isRed ? 'red' : 'blue',
-                currentBin: null,
-                quantumState: {
-                    redProb: 0.5,
-                    blueProb: 0.5,
-                    collapsed: false
-                }
-            });
-        }
-        
-        this.gameState.bins = { red: [], blue: [] };
-        this.gameState.score = 0;
-        this.gameState.measurements = 0;
-        
-        return count;
+    // --- Sprite creation plumbing ---------------------------------------
+    // Extensions don't get a "create a new sprite" API handed to them, so we
+    // build one the same way the rest of scratch-vm does: a Sprite whose
+    // first clone is registered with the runtime (see
+    // src/blocks/scratch3_control.js#createClone and
+    // src/sprites/sprite.js#createClone).
+
+    _createNewSpriteTarget (name) {
+        const sprite = new Sprite(null, this.runtime);
+        sprite.name = name;
+        const target = sprite.createClone();
+        this.runtime.addTarget(target);
+        return target;
     }
 
-    createVisualElements(args, util) {
-        // Create bins
-        this.createBinElements(util);
-        // Create balls
-        this.createBallElements(util);
-        return true;
+    // Builds a costume directly from an SVG string via the renderer, the
+    // same way src/import/load-costume.js does for real projects, instead
+    // of the asset/storage pipeline (which is unnecessary for costumes we
+    // generate in memory).
+    _setSvgCostume (target, svgString, costumeName) {
+        const skinId = this.runtime.renderer.createSVGSkin(svgString);
+        const rotationCenter = this.runtime.renderer.getSkinRotationCenter(skinId);
+        target.addCostume({
+            name: costumeName,
+            bitmapResolution: 1,
+            skinId: skinId,
+            size: this.runtime.renderer.getSkinSize(skinId),
+            rotationCenterX: rotationCenter[0],
+            rotationCenterY: rotationCenter[1],
+            dataFormat: 'svg'
+        });
+        target.setCostume(target.getCostumes().length - 1);
     }
 
-    createBinElements(util) {
-        const runtime = this.runtime;
-        
-        // Create red bin
-        const redBinSprite = this.createBinSprite('red', this.binPositions.red.x, this.binPositions.red.y);
-        // Create blue bin
-        const blueBinSprite = this.createBinSprite('blue', this.binPositions.blue.x, this.binPositions.blue.y);
-        
-        // Store bin references in game state
-        this.gameState.binSprites = {
-            red: redBinSprite,
-            blue: blueBinSprite
-        };
+    _disposeSprite (target) {
+        if (!target) return;
+        this.runtime.stopForTarget(target);
+        this.runtime.disposeTarget(target);
     }
 
-    createBinSprite(color, x, y) {
-        const runtime = this.runtime;
-        const targetName = `${color}_bin_${Date.now()}`;
-        
-        try {
-            // Create a new target (sprite) for the bin
-            const newTarget = runtime.createTarget(targetName);
-            
-            // Add costume with bin SVG
-            const binSVG = this.generateBinSVG(color);
-            const costumeName = `${color}_bin_costume`;
-            
-            newTarget.addCostume(costumeName, {
-                assetId: `${color}_bin_${Date.now()}`,
-                dataFormat: 'svg',
-                asset: {
-                    data: binSVG
-                },
-                name: costumeName
-            });
-            
-            newTarget.setCostume(costumeName, 0);
-            newTarget.setXY(x, y);
-            newTarget.setVisible(true);
-            
-            return newTarget;
-        } catch (e) {
-            console.error('Error creating bin sprite:', e);
-            return null;
-        }
+    _clearBallSprites () {
+        Object.values(this.gameState.ballSprites).forEach(target => this._disposeSprite(target));
+        this.gameState.ballSprites = {};
     }
 
-    generateBinSVG(color) {
-        const binColor = color === 'red' ? '#FF4444' : '#4444FF';
-        const strokeColor = color === 'red' ? '#AA2222' : '#2222AA';
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150" viewBox="0 0 100 150">
-            <rect x="20" y="30" width="60" height="100" fill="${binColor}" stroke="${strokeColor}" stroke-width="3"/>
-            <rect x="30" y="10" width="40" height="20" fill="${binColor}" stroke="${strokeColor}" stroke-width="3"/>
-            <text x="50" y="120" text-anchor="middle" fill="white" font-size="16" font-weight="bold">${color.toUpperCase()}</text>
-        </svg>`;
+    _clearPhantomSprites () {
+        Object.values(this.gameState.phantomSprites).forEach(target => this._disposeSprite(target));
+        this.gameState.phantomSprites = {};
     }
 
-    createBallElements(util) {
-        // Clear existing ball sprites
-        this.clearBallSprites();
-        
-        // Create ball sprites for each ball in the game state
-        for (let i = 0; i < this.gameState.balls.length; i++) {
-            const ball = this.gameState.balls[i];
-            const startPos = this.ballStartPositions[i % this.ballStartPositions.length];
-            this.createBallSprite(ball.color, ball.id, startPos.x, startPos.y);
-        }
+    _clearBinSprites () {
+        Object.values(this.gameState.binSprites).forEach(target => this._disposeSprite(target));
+        this.gameState.binSprites = {};
     }
 
-    createBallSprite(color, ballId, x, y) {
-        const runtime = this.runtime;
-        const targetName = `ball_${ballId}_${Date.now()}`;
-        
-        try {
-            // Create a new target (sprite) for the ball
-            const newTarget = runtime.createTarget(targetName);
-            
-            // Add costume with ball SVG
-            const ballSVG = this.generateBallSVG(color);
-            const costumeName = `${color}_ball_costume`;
-            
-            newTarget.addCostume(costumeName, {
-                assetId: `ball_${ballId}_${Date.now()}`,
-                dataFormat: 'svg',
-                asset: {
-                    data: ballSVG
-                },
-                name: costumeName
-            });
-            
-            newTarget.setCostume(costumeName, 0);
-            newTarget.setXY(x, y);
-            newTarget.setVisible(true);
-            
-            // Store reference to the sprite
-            this.gameState.ballSprites[ballId] = newTarget;
-            
-            // Store the ball's sprite ID for later reference
-            const ball = this.gameState.balls.find(b => b.id === ballId);
-            if (ball) {
-                ball.spriteId = newTarget.id;
-            }
-            
-            return newTarget;
-        } catch (e) {
-            console.error('Error creating ball sprite:', e);
-            return null;
-        }
-    }
-
-    generateBallSVG(color) {
+    generateBallSVG (color) {
         const ballColor = color === 'red' ? '#FF4444' : '#4444FF';
         const highlightColor = color === 'red' ? '#FF8888' : '#8888FF';
         return `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
@@ -441,237 +291,249 @@ class Scratch3QuantumSorting {
         </svg>`;
     }
 
-    positionBall(args, util) {
-        const ballId = Cast.toNumber(args.BALL_ID);
-        const targetBin = args.BIN;
-        const ballSprite = this.gameState.ballSprites[ballId];
-        
-        if (ballSprite && this.binPositions[targetBin]) {
-            const pos = this.binPositions[targetBin];
-            
-            // Animate the ball movement
-            ballSprite.setXY(pos.x, pos.y + 20);
-            ballSprite.setXY(pos.x, pos.y);
-            
-            // Update game state
-            const ball = this.gameState.balls.find(b => b.id === ballId);
-            if (ball) {
-                ball.currentBin = targetBin;
-                ball.quantumState.collapsed = true;
-            }
-            
-            return true;
+    // Plain open-top bracket, sized to visually contain the sorting grid.
+    generateBinSVG () {
+        const w = (GRID_COLS * CELL_SIZE) + 20;
+        const h = (GRID_ROWS * CELL_SIZE) + 20;
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+            <polyline points="6,6 6,${h - 6} ${w - 6},${h - 6} ${w - 6},6"
+                fill="none" stroke="#000000" stroke-width="6" stroke-linecap="square"/>
+        </svg>`;
+    }
+
+    // --- Blocks -----------------------------------------------------------
+
+    createBalls () {
+        this._clearBallSprites();
+        this._clearPhantomSprites();
+
+        const colors = ['red', 'red', 'red', 'red', 'blue', 'blue', 'blue', 'blue'];
+        for (let i = colors.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [colors[i], colors[j]] = [colors[j], colors[i]];
         }
-        
-        return false;
+
+        this.gameState.balls = colors.map((color, i) => ({
+            id: i + 1,
+            color: color,
+            correctBin: color,
+            currentBin: null,
+            inSuperposition: false,
+            probabilitySteps: 0
+        }));
+        this.gameState.bins = {red: [], blue: []};
+        this.gameState.score = 0;
+        this.gameState.measurements = 0;
+
+        this.gameState.balls.forEach((ball, i) => {
+            const startPos = this.ballStartPositions[i % this.ballStartPositions.length];
+            const target = this._createNewSpriteTarget(`ball_${ball.id}`);
+            this._setSvgCostume(target, this.generateBallSVG(ball.color), `${ball.color}_ball_costume`);
+            target.setXY(startPos.x, startPos.y);
+            target.setVisible(true);
+            this.gameState.ballSprites[ball.id] = target;
+            ball.spriteId = target.id;
+        });
+
+        return true;
     }
 
-    setMode(args) {
-        this.gameState.mode = args.MODE;
-        return args.MODE;
+    createBins () {
+        this._clearBinSprites();
+
+        ['red', 'blue'].forEach(color => {
+            const target = this._createNewSpriteTarget(`${color}_bin`);
+            this._setSvgCostume(target, this.generateBinSVG(), `${color}_bin_costume`);
+            const pos = this.binPositions[color];
+            target.setXY(pos.x, pos.y);
+            target.setVisible(true);
+            this.gameState.binSprites[color] = target;
+        });
+
+        return true;
     }
 
-    classicalSort(args) {
+    // Classical sort: look at the ball's real color and drop it in the
+    // matching bin. No guessing, no bin argument - that's the point.
+    classicalSort (args) {
         const ballId = Cast.toNumber(args.BALL_ID);
-        const targetBin = args.BIN;
-        
         const ball = this.gameState.balls.find(b => b.id === ballId);
         if (!ball) return false;
-        
+
+        const targetBin = ball.color;
+
         if (ball.currentBin) {
             const binIndex = this.gameState.bins[ball.currentBin].indexOf(ballId);
             if (binIndex !== -1) this.gameState.bins[ball.currentBin].splice(binIndex, 1);
         }
-        
+
         ball.currentBin = targetBin;
         this.gameState.bins[targetBin].push(ballId);
-        
-        const isCorrect = (ball.correctBin === targetBin);
-        if (isCorrect) {
-            this.gameState.score++;
-        } else {
-            this.gameState.score = Math.max(0, this.gameState.score - 1);
-        }
-        
-        // Position the ball sprite
-        this.positionBall({ BALL_ID: ballId, BIN: targetBin }, null);
-        
-        return isCorrect;
+        this.gameState.score++;
+
+        this._placeBallInBin(ball.id, targetBin);
+
+        // Returning a Promise makes the sequencer hold here before running
+        // the next block, so the sort is visible one ball at a time instead
+        // of all 8 snapping into place in the same frame.
+        return new Promise(resolve => {
+            setTimeout(() => resolve(true), CLASSICAL_SORT_DELAY_MS);
+        });
     }
 
-    createSuperposition(args) {
-        const ballId = Cast.toNumber(args.BALL_ID);
-        const ball = this.gameState.balls.find(b => b.id === ballId);
-        
-        if (ball && this.gameState.mode === 'quantum') {
-            ball.quantumState = {
-                redProb: 0.5,
-                blueProb: 0.5,
-                collapsed: false
-            };
-            ball.currentBin = null;
-            
-            // Remove from physical bins
+    // Put every ball into superposition: each ball's own sprite stays in its
+    // true-colored bin, and a "phantom" copy of it appears in the other bin
+    // too, both half-transparent - the ball is in both bins at once.
+    superposeAllBalls () {
+        this.gameState.balls.forEach((ball, i) => {
             if (ball.currentBin) {
-                const binIndex = this.gameState.bins[ball.currentBin].indexOf(ballId);
+                const binIndex = this.gameState.bins[ball.currentBin].indexOf(ball.id);
                 if (binIndex !== -1) this.gameState.bins[ball.currentBin].splice(binIndex, 1);
             }
-            
-            // Position ball in center for superposition
-            const ballSprite = this.gameState.ballSprites[ballId];
+            ball.currentBin = null;
+            ball.inSuperposition = true;
+            ball.probabilitySteps = 0;
+
+            const correctBin = ball.color;
+            const wrongBin = correctBin === 'red' ? 'blue' : 'red';
+
+            const ballSprite = this.gameState.ballSprites[ball.id];
             if (ballSprite) {
-                ballSprite.setXY(0, 50);
-                ballSprite.setEffect('ghost', 50);
+                const pos = this._binSlotPosition(correctBin, i);
+                if (pos) ballSprite.setXY(pos.x, pos.y);
+                ballSprite.setEffect('ghost', SUPERPOSITION_START_GHOST);
             }
-            
-            return true;
-        }
-        return false;
+
+            this._disposeSprite(this.gameState.phantomSprites[ball.id]);
+            const phantom = this._createNewSpriteTarget(`ball_${ball.id}_phantom`);
+            this._setSvgCostume(phantom, this.generateBallSVG(ball.color), `${ball.color}_ball_costume`);
+            const wrongPos = this._binSlotPosition(wrongBin, i);
+            if (wrongPos) phantom.setXY(wrongPos.x, wrongPos.y);
+            phantom.setVisible(true);
+            phantom.setEffect('ghost', SUPERPOSITION_START_GHOST);
+            this.gameState.phantomSprites[ball.id] = phantom;
+        });
+
+        return true;
     }
 
-    updateQuantumState(args) {
+    // Step→ghost-effect formula shared by calculateProbability (setting the
+    // effect) and getSuperpositionOpacity (reporting it back).
+    _superpositionGhost (steps) {
+        const n = Math.min(steps, SUPERPOSITION_STEPS);
+        return {
+            correct: Math.round((SUPERPOSITION_START_GHOST * (SUPERPOSITION_STEPS - n)) / SUPERPOSITION_STEPS),
+            wrong: Math.round(SUPERPOSITION_START_GHOST + ((SUPERPOSITION_START_GHOST * n) / SUPERPOSITION_STEPS))
+        };
+    }
+
+    // Nudges every superposed ball one step closer to certainty: its real
+    // sprite (in the correct bin) gets less transparent, its phantom (in the
+    // wrong bin) gets more transparent. After 3 calls the real sprite is
+    // fully visible and the phantom is fully invisible.
+    calculateProbability () {
+        // Wait first, then do the work - so the half-second is a pause
+        // before this step's fade happens, not a pause after it.
+        return new Promise(resolve => {
+            setTimeout(() => {
+                this.gameState.balls.forEach(ball => {
+                    if (!ball.inSuperposition) return;
+                    if (ball.probabilitySteps >= SUPERPOSITION_STEPS) return;
+
+                    ball.probabilitySteps++;
+                    const ghost = this._superpositionGhost(ball.probabilitySteps);
+
+                    const ballSprite = this.gameState.ballSprites[ball.id];
+                    if (ballSprite) ballSprite.setEffect('ghost', ghost.correct);
+
+                    const phantom = this.gameState.phantomSprites[ball.id];
+                    if (phantom) phantom.setEffect('ghost', ghost.wrong);
+
+                    if (ball.probabilitySteps >= SUPERPOSITION_STEPS) {
+                        ball.inSuperposition = false;
+                        ball.currentBin = ball.color;
+                        this.gameState.score++;
+                    }
+                });
+
+                resolve(true);
+            }, CALCULATE_PROBABILITY_DELAY_MS);
+        });
+    }
+
+    _binSlotPosition (bin, slotIndex) {
+        const anchor = this.binPositions[bin];
+        if (!anchor || slotIndex < 0) return null;
+
+        const col = slotIndex % GRID_COLS;
+        const row = Math.floor(slotIndex / GRID_COLS);
+        const gridWidth = GRID_COLS * CELL_SIZE;
+        const gridHeight = GRID_ROWS * CELL_SIZE;
+
+        return {
+            x: (anchor.x - (gridWidth / 2)) + (CELL_SIZE / 2) + (col * CELL_SIZE),
+            y: (anchor.y - (gridHeight / 2)) + (CELL_SIZE / 2) + (row * CELL_SIZE)
+        };
+    }
+
+    _placeBallInBin (ballId, bin) {
+        const sprite = this.gameState.ballSprites[ballId];
+        if (!sprite || !this.gameState.bins[bin]) return false;
+
+        const slotIndex = this.gameState.bins[bin].indexOf(ballId);
+        const pos = this._binSlotPosition(bin, slotIndex);
+        if (!pos) return false;
+
+        sprite.setXY(pos.x, pos.y);
+        return true;
+    }
+
+    getBallPosition (args) {
         const ballId = Cast.toNumber(args.BALL_ID);
         const ball = this.gameState.balls.find(b => b.id === ballId);
-        
-        if (ball && this.gameState.mode === 'quantum' && !ball.quantumState.collapsed) {
-            if (ball.color === 'red') {
-                ball.quantumState.redProb = Math.min(1, ball.quantumState.redProb + 0.1);
-                ball.quantumState.blueProb = Math.max(0, ball.quantumState.blueProb - 0.1);
-            } else {
-                ball.quantumState.blueProb = Math.min(1, ball.quantumState.blueProb + 0.1);
-                ball.quantumState.redProb = Math.max(0, ball.quantumState.redProb - 0.1);
-            }
-            
-            const sum = ball.quantumState.redProb + ball.quantumState.blueProb;
-            if (sum > 0) {
-                ball.quantumState.redProb /= sum;
-                ball.quantumState.blueProb /= sum;
-            }
-            
-            // Update visual opacity based on probability
-            const ballSprite = this.gameState.ballSprites[ballId];
-            if (ballSprite) {
-                const redOpacity = Math.round(ball.quantumState.redProb * 100);
-                const blueOpacity = Math.round(ball.quantumState.blueProb * 100);
-                // For simplicity, set ghost effect based on average
-                const avgOpacity = (redOpacity + blueOpacity) / 2;
-                ballSprite.setEffect('ghost', 100 - avgOpacity);
-            }
-            
-            return true;
-        }
-        return false;
-    }
 
-    measureAllBalls(args) {
-        if (this.gameState.mode !== 'quantum') {
-            return this.gameState.score;
-        }
-        
-        let correctCount = 0;
-        
-        for (const ball of this.gameState.balls) {
-            if (!ball.quantumState.collapsed) {
-                const random = Math.random();
-                const correctProb = this.probabilityMatrix[ball.color][ball.color];
-                
-                let targetBin;
-                if (random < correctProb) {
-                    targetBin = ball.correctBin;
-                    correctCount++;
-                } else {
-                    targetBin = ball.correctBin === 'red' ? 'blue' : 'red';
-                }
-                
-                ball.currentBin = targetBin;
-                this.gameState.bins[targetBin].push(ball.id);
-                ball.quantumState.collapsed = true;
-                
-                // Position the ball at its measured bin
-                this.positionBall({ BALL_ID: ball.id, BIN: targetBin }, null);
-                
-                // Reset ghost effect
-                const ballSprite = this.gameState.ballSprites[ball.id];
-                if (ballSprite) {
-                    ballSprite.setEffect('ghost', 0);
-                }
-            } else if (ball.currentBin === ball.correctBin) {
-                correctCount++;
-            }
-        }
-        
-        this.gameState.score = correctCount;
-        this.gameState.measurements++;
-        
-        return correctCount;
-    }
-
-    getBallPosition(args) {
-        const ballId = Cast.toNumber(args.BALL_ID);
-        const ball = this.gameState.balls.find(b => b.id === ballId);
-        
         if (!ball) return 'unknown';
-        if (ball.quantumState && !ball.quantumState.collapsed && this.gameState.mode === 'quantum') {
-            return 'superposition';
-        }
+        if (ball.inSuperposition) return 'superposition';
         return ball.currentBin || 'unplaced';
     }
 
-    getSuperpositionOpacity(args) {
+    getSuperpositionOpacity (args) {
         const ballId = Cast.toNumber(args.BALL_ID);
         const bin = args.BIN;
         const ball = this.gameState.balls.find(b => b.id === ballId);
-        
-        if (ball && ball.quantumState && !ball.quantumState.collapsed && this.gameState.mode === 'quantum') {
-            const opacity = bin === 'red' ? ball.quantumState.redProb : ball.quantumState.blueProb;
-            return Math.round(opacity * 100);
+        if (!ball) return 0;
+
+        const isCorrectSide = bin === ball.color;
+
+        if (ball.inSuperposition || ball.probabilitySteps > 0) {
+            const ghost = this._superpositionGhost(ball.probabilitySteps);
+            return 100 - (isCorrectSide ? ghost.correct : ghost.wrong);
         }
-        
-        return ball && ball.currentBin === bin ? 100 : 0;
+
+        return isCorrectSide && ball.currentBin === bin ? 100 : 0;
     }
 
-    getScore() {
+    getScore () {
         return this.gameState.score;
     }
 
-    getBallColor(args) {
+    getBallColor (args) {
         const ballId = Cast.toNumber(args.BALL_ID);
         const ball = this.gameState.balls.find(b => b.id === ballId);
         return ball ? ball.color : 'unknown';
     }
 
-    resetGame() {
-        const count = this.gameState.balls.length || 10;
+    resetGame () {
         this.clearVisuals();
-        this.initGame({ COUNT: count });
-        this.createVisualElements(null, null);
+        this.createBins();
+        this.createBalls();
         return true;
     }
 
-    clearVisuals() {
-        // Clear all ball sprites
-        this.clearBallSprites();
-        
-        // Clear bin sprites
-        if (this.gameState.binSprites) {
-            Object.values(this.gameState.binSprites).forEach(sprite => {
-                if (sprite && sprite.remove) {
-                    sprite.remove();
-                }
-            });
-            this.gameState.binSprites = {};
-        }
-    }
-
-    clearBallSprites() {
-        if (this.gameState.ballSprites) {
-            Object.values(this.gameState.ballSprites).forEach(sprite => {
-                if (sprite && sprite.remove) {
-                    sprite.remove();
-                }
-            });
-            this.gameState.ballSprites = {};
-        }
+    clearVisuals () {
+        this._clearBallSprites();
+        this._clearPhantomSprites();
+        this._clearBinSprites();
     }
 }
 
