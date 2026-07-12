@@ -11,10 +11,15 @@ const Sprite = require('../../sprites/sprite');
  */
 const blockIconURI = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxNiIgZmlsbD0iIzlCNEQ5NiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiLz48Y2lyY2xlIGN4PSIxNCIgY3k9IjE0IiByPSIyIiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iMjYiIGN5PSIxNCIgcj0iMiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iMjYiIHI9IjIiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIyNiIgY3k9IjI2IiByPSIyIiBmaWxsPSIjZmZmIi8+PHBvbHlsaW5lIHBvaW50cz0iMjAgMTAgMjAgMzAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyIi8+PHBvbHlsaW5lIHBvaW50cz0iMTAgMjAgMzAgMjAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+';
 
-// Bin grid: each bin holds sorted balls in a 4-wide grid, filling the bottom row first.
+// Bin grid: each bin holds sorted balls in a 4-wide grid, filling the bottom
+// row first. Row count and cell size scale with how many balls exist (see
+// _gridRows/_cellSize) so bigger ball counts pack in smaller, not taller.
 const GRID_COLS = 4;
-const GRID_ROWS = 2;
-const CELL_SIZE = 48;
+const BASE_CELL_SIZE = 48;
+const BASE_GRID_ROWS = 2;
+
+// Extra vertical space below each bin's bracket for its color label.
+const LABEL_HEIGHT = 24;
 
 // How long "classically sort ball" pauses the script before the next block
 // runs, so kids can actually watch each ball move one at a time.
@@ -42,7 +47,8 @@ class Scratch3QuantumSorting {
             measurements: 0,
             binSprites: {},
             ballSprites: {},
-            phantomSprites: {}
+            phantomSprites: {},
+            ballsPerColor: 4
         };
 
         // Bin centers on stage - grid slots are laid out relative to these.
@@ -81,6 +87,16 @@ class Scratch3QuantumSorting {
                         id: 'quantumSorting.createBalls',
                         default: 'create 4 red balls and 4 blue balls',
                         description: 'Create the 8 sorting balls, 4 of each color'
+                    }),
+                    arguments: {}
+                },
+                {
+                    opcode: 'createManyBalls',
+                    blockType: BlockType.COMMAND,
+                    text: formatMessage({
+                        id: 'quantumSorting.createManyBalls',
+                        default: 'create 8 red balls and 8 blue balls',
+                        description: 'Create 16 sorting balls, 8 of each color, sized to fit the bins'
                     }),
                     arguments: {}
                 },
@@ -244,20 +260,59 @@ class Scratch3QuantumSorting {
     // Builds a costume directly from an SVG string via the renderer, the
     // same way src/import/load-costume.js does for real projects, instead
     // of the asset/storage pipeline (which is unnecessary for costumes we
-    // generate in memory).
-    _setSvgCostume (target, svgString, costumeName) {
-        const skinId = this.runtime.renderer.createSVGSkin(svgString);
-        const rotationCenter = this.runtime.renderer.getSkinRotationCenter(skinId);
+    // generate in memory). An explicit rotationCenter can be passed to pin
+    // where the sprite's x/y anchors within the image (used by bins, so
+    // adding a label below the bracket doesn't shift the bracket itself);
+    // otherwise it's auto-computed from the image bounds as before.
+    _setSvgCostume (target, svgString, costumeName, rotationCenter) {
+        const skinId = this.runtime.renderer.createSVGSkin(svgString, rotationCenter);
+        const resolvedCenter = rotationCenter || this.runtime.renderer.getSkinRotationCenter(skinId);
         target.addCostume({
             name: costumeName,
             bitmapResolution: 1,
             skinId: skinId,
             size: this.runtime.renderer.getSkinSize(skinId),
-            rotationCenterX: rotationCenter[0],
-            rotationCenterY: rotationCenter[1],
+            rotationCenterX: resolvedCenter[0],
+            rotationCenterY: resolvedCenter[1],
             dataFormat: 'svg'
         });
         target.setCostume(target.getCostumes().length - 1);
+    }
+
+    // How many grid rows a bin needs to hold every ball (superposition puts
+    // every ball in every bin, so this scales with total ball count, not
+    // just balls-per-color). At today's default (4 per color / 8 total)
+    // this is 2, matching the original fixed grid exactly.
+    _gridRows () {
+        const total = (this.gameState.ballsPerColor || 4) * 2;
+        return Math.ceil(total / GRID_COLS);
+    }
+
+    // Cell size shrinks as rows grow, so the bin's overall footprint stays
+    // about the same height regardless of ball count.
+    _cellSize () {
+        return Math.round((BASE_CELL_SIZE * BASE_GRID_ROWS) / this._gridRows());
+    }
+
+    // Ball sprite scale (Scratch "size" %) matching the current cell size.
+    _ballScalePercent () {
+        return Math.round((this._cellSize() / BASE_CELL_SIZE) * 100);
+    }
+
+    // Starting scatter position for ball index i (0-based). Uses the
+    // hand-placed positions for the original 8 balls unchanged, and a
+    // formula for any beyond that (only ever needed by createManyBalls).
+    _ballStartPosition (index) {
+        if (index < this.ballStartPositions.length) {
+            return this.ballStartPositions[index];
+        }
+        const extra = index - this.ballStartPositions.length;
+        const col = extra % 4;
+        const row = Math.floor(extra / 4);
+        return {
+            x: -170 + (col * 110),
+            y: 175 - (row * 30)
+        };
     }
 
     _disposeSprite (target) {
@@ -291,23 +346,50 @@ class Scratch3QuantumSorting {
         </svg>`;
     }
 
-    // Plain open-top bracket, sized to visually contain the sorting grid.
-    generateBinSVG () {
-        const w = (GRID_COLS * CELL_SIZE) + 20;
-        const h = (GRID_ROWS * CELL_SIZE) + 20;
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-            <polyline points="6,6 6,${h - 6} ${w - 6},${h - 6} ${w - 6},6"
+    // Open-top bracket sized to contain the sorting grid, with a color
+    // label below it so the two otherwise-identical bins are distinguishable.
+    generateBinSVG (color) {
+        const w = (GRID_COLS * this._cellSize()) + 20;
+        const bracketH = (this._gridRows() * this._cellSize()) + 20;
+        const totalH = bracketH + LABEL_HEIGHT;
+        const labelColor = color === 'red' ? '#CC2222' : '#2222CC';
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${totalH}" viewBox="0 0 ${w} ${totalH}">
+            <polyline points="6,6 6,${bracketH - 6} ${w - 6},${bracketH - 6} ${w - 6},6"
                 fill="none" stroke="#000000" stroke-width="6" stroke-linecap="square"/>
+            <text x="${w / 2}" y="${bracketH + LABEL_HEIGHT - 6}" text-anchor="middle"
+                font-family="sans-serif" font-size="18" font-weight="bold"
+                fill="${labelColor}">${color.toUpperCase()}</text>
         </svg>`;
+    }
+
+    // Center of the bracket portion only (excludes the label strip below
+    // it), used to pin the bin's rotation center so the label doesn't shift
+    // the bracket's on-screen position relative to the grid math.
+    _binRotationCenter () {
+        const w = (GRID_COLS * this._cellSize()) + 20;
+        const bracketH = (this._gridRows() * this._cellSize()) + 20;
+        return [w / 2, bracketH / 2];
     }
 
     // --- Blocks -----------------------------------------------------------
 
     createBalls () {
+        return this._generateBalls(4);
+    }
+
+    createManyBalls () {
+        return this._generateBalls(8);
+    }
+
+    // Shared by createBalls (4 per color) and createManyBalls (8 per color).
+    _generateBalls (ballsPerColor) {
         this._clearBallSprites();
         this._clearPhantomSprites();
+        this.gameState.ballsPerColor = ballsPerColor;
 
-        const colors = ['red', 'red', 'red', 'red', 'blue', 'blue', 'blue', 'blue'];
+        const colors = [];
+        for (let i = 0; i < ballsPerColor; i++) colors.push('red');
+        for (let i = 0; i < ballsPerColor; i++) colors.push('blue');
         for (let i = colors.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [colors[i], colors[j]] = [colors[j], colors[i]];
@@ -325,15 +407,23 @@ class Scratch3QuantumSorting {
         this.gameState.score = 0;
         this.gameState.measurements = 0;
 
+        const scalePercent = this._ballScalePercent();
         this.gameState.balls.forEach((ball, i) => {
-            const startPos = this.ballStartPositions[i % this.ballStartPositions.length];
+            const startPos = this._ballStartPosition(i);
             const target = this._createNewSpriteTarget(`ball_${ball.id}`);
             this._setSvgCostume(target, this.generateBallSVG(ball.color), `${ball.color}_ball_costume`);
+            target.setSize(scalePercent);
             target.setXY(startPos.x, startPos.y);
             target.setVisible(true);
             this.gameState.ballSprites[ball.id] = target;
             ball.spriteId = target.id;
         });
+
+        // Bins drawn before this point were sized for whatever ball count
+        // was current then - redraw them now that the count may have changed.
+        if (this.gameState.binSprites.red || this.gameState.binSprites.blue) {
+            this.createBins();
+        }
 
         return true;
     }
@@ -343,7 +433,9 @@ class Scratch3QuantumSorting {
 
         ['red', 'blue'].forEach(color => {
             const target = this._createNewSpriteTarget(`${color}_bin`);
-            this._setSvgCostume(target, this.generateBinSVG(), `${color}_bin_costume`);
+            this._setSvgCostume(
+                target, this.generateBinSVG(color), `${color}_bin_costume`, this._binRotationCenter()
+            );
             const pos = this.binPositions[color];
             target.setXY(pos.x, pos.y);
             target.setVisible(true);
@@ -407,6 +499,7 @@ class Scratch3QuantumSorting {
             this._disposeSprite(this.gameState.phantomSprites[ball.id]);
             const phantom = this._createNewSpriteTarget(`ball_${ball.id}_phantom`);
             this._setSvgCostume(phantom, this.generateBallSVG(ball.color), `${ball.color}_ball_costume`);
+            phantom.setSize(this._ballScalePercent());
             const wrongPos = this._binSlotPosition(wrongBin, i);
             if (wrongPos) phantom.setXY(wrongPos.x, wrongPos.y);
             phantom.setVisible(true);
@@ -463,16 +556,18 @@ class Scratch3QuantumSorting {
 
     _binSlotPosition (bin, slotIndex) {
         const anchor = this.binPositions[bin];
-        if (!anchor || slotIndex < 0) return null;
+        const rows = this._gridRows();
+        const cellSize = this._cellSize();
+        if (!anchor || slotIndex < 0 || slotIndex >= GRID_COLS * rows) return null;
 
         const col = slotIndex % GRID_COLS;
         const row = Math.floor(slotIndex / GRID_COLS);
-        const gridWidth = GRID_COLS * CELL_SIZE;
-        const gridHeight = GRID_ROWS * CELL_SIZE;
+        const gridWidth = GRID_COLS * cellSize;
+        const gridHeight = rows * cellSize;
 
         return {
-            x: (anchor.x - (gridWidth / 2)) + (CELL_SIZE / 2) + (col * CELL_SIZE),
-            y: (anchor.y - (gridHeight / 2)) + (CELL_SIZE / 2) + (row * CELL_SIZE)
+            x: (anchor.x - (gridWidth / 2)) + (cellSize / 2) + (col * cellSize),
+            y: (anchor.y - (gridHeight / 2)) + (cellSize / 2) + (row * cellSize)
         };
     }
 
@@ -525,8 +620,11 @@ class Scratch3QuantumSorting {
 
     resetGame () {
         this.clearVisuals();
+        // Generate balls first: if bins existed before clearVisuals, this
+        // would trigger a redundant redraw of them, so create bins after
+        // instead, once the ball count for this reset is settled.
+        this._generateBalls(this.gameState.ballsPerColor || 4);
         this.createBins();
-        this.createBalls();
         return true;
     }
 

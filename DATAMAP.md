@@ -110,17 +110,52 @@ A ball-sorting game where balls have a color (red/blue). Bins and balls are
 **real sprites created dynamically at runtime** from inside the extension
 (not pre-existing sprites in the project) via `_createNewSpriteTarget` /
 `_setSvgCostume` (see §6 — this used to be broken, now fixed). Each bin
-renders balls sorted into it as a 4-column × 2-row grid (`GRID_COLS`,
-`GRID_ROWS`, `CELL_SIZE` constants; `_binSlotPosition` computes each slot,
-bottom row fills first).
+renders balls sorted into it as a 4-column grid (`GRID_COLS`, fixed) whose
+**row count and cell size scale with total ball count** (`_gridRows()`,
+`_cellSize()`, `_ballScalePercent()` — see below), bottom row filling first
+via `_binSlotPosition`.
 
-Current blocks (classical path, matches the reference mockups, verified
-working 2026-07-11): `createBalls` (fixed 4 red + 4 blue, shuffled, scattered
-starting positions), `createBins` (plain black open-top bracket sprites, no
-color fill), `classicalSort [BALL_ID]` (looks at the ball's *real* color,
-auto-picks the matching bin, no manual bin argument — the point is kids
-build their own `repeat 8` loop around it to see "classical = one at a
-time"), `getBallColor`, `getScore`, `resetGame`, `clearVisuals`.
+Current blocks (classical path, matches the reference mockups): `createBalls`
+(4 red + 4 blue, shuffled, scattered starting positions) and, added
+2026-07-11, `createManyBalls` (*"create 8 red balls and 8 blue balls"*, 8+8 =
+16 total) — both are thin wrappers over a shared `_generateBalls(ballsPerColor)`.
+`createBins` (open-top bracket sprites with a "RED"/"BLUE" text label below,
+added 2026-07-11 — see label note below). `classicalSort [BALL_ID]` (looks at
+the ball's *real* color, auto-picks the matching bin, no manual bin argument
+— the point is kids build their own `repeat` loop around it to see
+"classical = one at a time"), `getBallColor`, `getScore`, `resetGame`,
+`clearVisuals`.
+
+**Ball-count-aware grid (added 2026-07-11):** `gameState.ballsPerColor`
+(default 4) drives `_gridRows()` = `ceil((ballsPerColor*2) / GRID_COLS)` and
+`_cellSize()` = `round(BASE_CELL_SIZE * BASE_GRID_ROWS / _gridRows())`, so at
+the default 4+4 this reproduces the original fixed 2-row/48px grid exactly
+(verified byte-for-byte via regression test), while 8+8 doubles rows to 4 and
+halves cell size to 24 — same overall bin footprint, denser grid. Ball/phantom
+sprites are shrunk to match via `RenderedTarget.setSize(_ballScalePercent())`
+(`rendered-target.js:366`, the same API behind "set size to %"); `generateBallSVG`
+itself is unchanged (still native 40×40 — the shrink is a sprite scale, not new
+SVG). `_generateBalls` auto-redraws existing bins (`createBins()` again) if
+the ball count changes after bins were already drawn, so the two blocks work
+regardless of script call order.
+
+**Bin labels (added 2026-07-11):** `generateBinSVG(color)` now takes a color
+and draws "RED"/"BLUE" text in a strip below the bracket (`LABEL_HEIGHT`).
+Because the label adds height below the bracket, `_setSvgCostume` was
+extended to accept an optional explicit `rotationCenter` — bins pass
+`_binRotationCenter()` (the bracket's own center, excluding the label strip)
+so the label doesn't shift the bracket's on-screen alignment with the grid
+math. Every other sprite (balls, phantoms) still auto-computes its rotation
+center as before.
+
+Verified end-to-end against the live VM (2026-07-11): the original 4+4
+classical flow is pixel-for-pixel unchanged (same target count, same 100%
+ball scale); `createManyBalls` → `classicalSort` ×16 correctly fills each bin
+with 8 half-size, correctly-colored balls; `createManyBalls` →
+`superposeAllBalls` → `calculateProbability` ×3 correctly reaches 36 runtime
+targets (default stage + cat sprite + 2 bins + 16 balls + 16 phantoms) and
+converges opacity 50→100/0 exactly as the 4+4 case does. Screenshots confirm
+both bins visibly labeled and sized correctly in all three scenarios.
 
 `classicalSort` returns a `Promise` that resolves after
 `CLASSICAL_SORT_DELAY_MS` (500ms, constant near the top of the file) —
