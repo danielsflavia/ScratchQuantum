@@ -6,6 +6,8 @@ import musicInsetIconURL from './music/music-small.svg';
 
 import penIconURL from './pen/pen.png';
 import penInsetIconURL from './pen/pen-small.svg';
+import quantumIconURL from './quantum/quantum.svg';
+import quantumInsetIconURL from './quantum/quantum-small.svg';
 
 import videoSensingIconURL from './videoSensing/video-sensing.png';
 import videoSensingInsetIconURL from './videoSensing/video-sensing-small.svg';
@@ -83,6 +85,26 @@ export default [
                 defaultMessage="Draw with your sprites."
                 description="Description for the 'Pen' extension"
                 id="gui.extension.pen.description"
+            />
+        ),
+        featured: true
+    },
+    {
+        name: (
+            <FormattedMessage
+                defaultMessage="Quantum Ball Sorter"
+                description="Name for the 'Quantum Ball Sorter' extension"
+                id="gui.extension.quantum.name"
+            />
+        ),
+        extensionId: 'quantum',
+        iconURL: quantumIconURL,
+        insetIconURL: quantumInsetIconURL,
+        description: (
+            <FormattedMessage
+                defaultMessage="Compare classical and quantum ball sorting."
+                description="Description for the 'Quantum Ball Sorter' extension"
+                id="gui.extension.quantum.description"
             />
         ),
         featured: true
