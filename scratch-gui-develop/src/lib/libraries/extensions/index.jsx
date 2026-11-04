@@ -112,6 +112,26 @@ export default [
     {
         name: (
             <FormattedMessage
+                defaultMessage="Quantum Tutorial 1 (Ball Sorting)"
+                description="Name for the 'Quantum Tutorial 1 (Ball Sorting)' extension"
+                id="gui.extension.quantumtutorial1.name"
+            />
+        ),
+        extensionId: 'quantumtutorial1',
+        iconURL: quantumIconURL,
+        insetIconURL: quantumInsetIconURL,
+        description: (
+            <FormattedMessage
+                defaultMessage="Learn about quantum computers with a robot guide."
+                description="Description for the 'Quantum Tutorial 1 (Ball Sorting)' extension"
+                id="gui.extension.quantumtutorial1.description"
+            />
+        ),
+        featured: true
+    },
+    {
+        name: (
+            <FormattedMessage
                 defaultMessage="Video Sensing"
                 description="Name for the 'Video Sensing' extension"
                 id="gui.extension.videosensing.name"
