@@ -24,7 +24,8 @@ const builtinExtensions = {
     makeymakey: () => require('../extensions/scratch3_makeymakey'),
     boost: () => require('../extensions/scratch3_boost'),
     gdxfor: () => require('../extensions/scratch3_gdx_for'),
-    quantum: () => require('../extensions/scratch3_quantum')
+    quantum: () => require('../extensions/scratch3_quantum'),
+    quantumtutorial1: () => require('../extensions/scratch3_quantumtutorial1'),
 };
 
 /**
