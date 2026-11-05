@@ -13,15 +13,15 @@ const MAX_BALLS = 16; // the stage layout fits 16 balls in one row
 // 1 = definition, 2-4 = the 3 areas, 5-7 = the 3 outcomes, 8-10 = game steps.
 const LESSONS = [
     '',
-    'Hi, I\'m Qubit! A quantum computer is a very special computer. A normal computer uses bits that are only 0 or 1. A quantum computer uses qubits, which can be in many possibilities at once. (Press SPACE)',
-    'Area 1: Medicine and materials. Quantum computers can imitate tiny molecules, which could help scientists invent new medicines and better batteries. (Press SPACE)',
-    'Area 2: Finding the best answer. Imagine picking the fastest routes for thousands of delivery trucks. Quantum computers can help search through huge numbers of choices. (Press SPACE)',
-    'Area 3: Secret codes. Quantum computers could break some of today\'s codes, so scientists are inventing new, stronger ones. (Press SPACE)',
-    'Outcome 1: Faster searching. Some searches need far fewer steps. You will see this in the game! (Press SPACE)',
-    'Outcome 2: Better science. We can study nature, like molecules, in ways normal computers can\'t. (Press SPACE)',
-    'Outcome 3: New kinds of security. Quantum ideas help build codes that are much harder to crack. (Press SPACE)',
+    'Hi, I\'m Qubit! Today you will learn about Quantum Information Science, or QIS. It is the study of how tiny quantum things, like atoms and light, can store, send and measure information in new ways. (Press SPACE)',
+    'QIS Area 1: Quantum COMPUTING. A normal computer checks a library one book at a time. A quantum computer can use special tricks to find the right book with far fewer checks. You will see this in the game! (Press SPACE)',
+    'QIS Area 2: Quantum COMMUNICATION. Think of a spy letter that self-destructs if anyone peeks. Quantum messages change when someone looks at them, so a snooper gets caught. (Press SPACE)',
+    'QIS Area 3: Quantum SENSING. A normal sensor is like a bright flashlight. A quantum sensor is like feeling in the dark with super-sensitive fingertips: it can notice tiny changes. (Press SPACE)',
+    'Outcome 1: QIS has already helped create technology you use. Quantum atomic clocks keep the time that GPS needs to find your location. (Press SPACE)',
+    'Outcome 2: QIS is creating new STEM careers! Physicists, coders, engineers and codemakers all work together on quantum technology. (Press SPACE)',
+    'Outcome 3: Learning QIS helps you understand modern science and explore jobs of the future. Now let\'s try a quantum computing search! (Press SPACE)',
     'Your turn! Click every RED ball. Each click counts as one step. Try to take as few steps as you can!',
-    'Great job! Now watch a regular computer find the red balls. It checks one ball at a time.',
+    'Great job! Now watch a regular computer find the red balls. It checks one ball at a time, like reading every book in the library.',
     'Now the quantum computer! It uses a quantum trick called Grover\'s search, running on a real quantum simulator, to find the red balls in just a few steps.'
 ];
 
