@@ -158,6 +158,12 @@ const buildConfig = baseConfig.clone()
                 from: 'extensions/**',
                 to: 'static',
                 context: 'src/examples'
+            },
+            {
+                // quantum-games: bundled games + manifest, served at static/games/
+                from: '*.{sb3,json}',
+                to: 'static/games',
+                context: 'projects'
             }
         ]
     }));
