@@ -3,27 +3,16 @@ const BlockType = require('../../extension-support/block-type');
 const Cast = require('../../util/cast');
 const log = require('../../util/log');
 
-const blockIconURI = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxOCIgZmlsbD0iIzRDOTdGRiIvPjwvc3ZnPg==';
+// Shared helpers (installed from games/_shared by tools/sync_games.py)
+const {COLORS, makeBalls, classicalSearch, countColor} = require('../quantum_common/balls');
+const {groverSearch} = require('../quantum_common/server');
+const {lessonAt, resultMessage} = require('../quantum_common/lessons');
 
-const QUANTUM_SERVER_URL = 'http://localhost:5000';
-const COLORS = ['red', 'blue', 'green', 'yellow'];
-const MAX_BALLS = 16; // the stage layout fits 16 balls in one row
-
-// Kid-friendly lesson text. Edit these lines to change what the robot says.
+// Lesson text lives in lessons.json next to this file. Edit it there, not here.
 // 1 = definition, 2-4 = the 3 areas, 5-7 = the 3 outcomes, 8-10 = game steps.
-const LESSONS = [
-    '',
-    'Hi, I\'m Qubit! A quantum computer is a very special computer. A normal computer uses bits that are only 0 or 1. A quantum computer uses qubits, which can be in many possibilities at once. (Press SPACE)',
-    'Area 1: Medicine and materials. Quantum computers can imitate tiny molecules, which could help scientists invent new medicines and better batteries. (Press SPACE)',
-    'Area 2: Finding the best answer. Imagine picking the fastest routes for thousands of delivery trucks. Quantum computers can help search through huge numbers of choices. (Press SPACE)',
-    'Area 3: Secret codes. Quantum computers could break some of today\'s codes, so scientists are inventing new, stronger ones. (Press SPACE)',
-    'Outcome 1: Faster searching. Some searches need far fewer steps. You will see this in the game! (Press SPACE)',
-    'Outcome 2: Better science. We can study nature, like molecules, in ways normal computers can\'t. (Press SPACE)',
-    'Outcome 3: New kinds of security. Quantum ideas help build codes that are much harder to crack. (Press SPACE)',
-    'Your turn! Click every RED ball. Each click counts as one step. Try to take as few steps as you can!',
-    'Great job! Now watch a regular computer find the red balls. It checks one ball at a time.',
-    'Now the quantum computer! It uses a quantum trick called Grover\'s search, running on a real quantum simulator, to find the red balls in just a few steps.'
-];
+const LESSONS = require('./lessons.json');
+
+const blockIconURI = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxOCIgZmlsbD0iIzRDOTdGRiIvPjwvc3ZnPg==';
 
 class Scratch3QuantumTutorial1Blocks {
     constructor (runtime) {
@@ -127,25 +116,7 @@ class Scratch3QuantumTutorial1Blocks {
 
     // Create one shared set of balls that both searches (and the sprites) use.
     makeBalls (args) {
-        const requested = Math.round(Cast.toNumber(args.COUNT));
-        const count = Math.min(MAX_BALLS, Math.max(1, requested));
-        this._balls = [];
-        for (let i = 0; i < count; i++) {
-            this._balls.push(COLORS[Math.floor(Math.random() * COLORS.length)]);
-        }
-        // Make sure every color appears at least once, so there is always
-        // something to find (needs at least as many balls as colors).
-        if (count >= COLORS.length) {
-            const spots = [];
-            for (let i = 0; i < count; i++) spots.push(i);
-            for (let i = spots.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [spots[i], spots[j]] = [spots[j], spots[i]];
-            }
-            COLORS.forEach((color, k) => {
-                this._balls[spots[k]] = color;
-            });
-        }
+        this._balls = makeBalls(Math.round(Cast.toNumber(args.COUNT)));
         this._found = [];
         this._steps = 0;
     }
@@ -159,44 +130,20 @@ class Scratch3QuantumTutorial1Blocks {
     // Classical search: look at balls one at a time, so N balls = N steps.
     findClassical (args) {
         const color = Cast.toString(args.COLOR);
-        let steps = 0;
-        const found = [];
-        for (let i = 0; i < this._balls.length; i++) {
-            steps++;
-            if (this._balls[i] === color) {
-                found.push(i);
-            }
-        }
-        this._steps = steps;
-        this._found = found;
-        log.log(`Classical: ${steps} steps, found ${found.length} ${color} balls`);
+        const result = classicalSearch(this._balls, color);
+        this._steps = result.steps;
+        this._found = result.found;
+        log.log(`Classical: ${result.steps} steps, found ${result.found.length} ${color} balls`);
     }
 
     // Quantum search: send the SAME balls to the Python server, which runs
     // Grover's algorithm on the Qiskit Aer simulator.
     findQuantum (args) {
         const color = Cast.toString(args.COLOR);
-        return fetch(`${QUANTUM_SERVER_URL}/grover`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({balls: this._balls, color: color})
-        })
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error(`Server returned ${response.status}`);
-                }
-                return response.json();
-            })
-            .then(data => {
-                this._steps = data.steps;
-                this._found = data.found.slice().sort((a, b) => a - b);
-                log.log(`Quantum: ${data.steps} Grover iterations, found ${data.found.length} ${color} balls`);
-            })
-            .catch(err => {
-                log.warn('Quantum server not reachable. Is the Python server running?', err);
-                this._steps = -1;
-                this._found = [];
-            });
+        return groverSearch(this._balls, color).then(result => {
+            this._steps = result.steps;
+            this._found = result.found;
+        });
     }
 
     // 0 = this ball was not found. 1, 2, 3... = its spot in the "found" tray.
@@ -206,24 +153,19 @@ class Scratch3QuantumTutorial1Blocks {
     }
 
     countColor (args) {
-        const color = Cast.toString(args.COLOR);
-        return this._balls.filter(c => c === color).length;
+        return countColor(this._balls, Cast.toString(args.COLOR));
     }
 
     lessonText (args) {
-        const n = Math.round(Cast.toNumber(args.NUMBER));
-        return LESSONS[n] || '';
+        return lessonAt(LESSONS, Math.round(Cast.toNumber(args.NUMBER)));
     }
 
     resultMessage (args) {
-        const you = Math.round(Cast.toNumber(args.YOU));
-        const classical = Math.round(Cast.toNumber(args.CLASSICAL));
-        const quantum = Math.round(Cast.toNumber(args.QUANTUM));
-        const verdict = quantum < classical ?
-            'The quantum computer was faster! With more balls, the gap gets even bigger.' :
-            'This time the quantum computer did not save steps. Try again!';
-        return `You took ${you} steps. A regular computer took ${classical}. ` +
-            `The quantum computer took ${quantum}. ${verdict} Click the green flag to play again.`;
+        return resultMessage(
+            Math.round(Cast.toNumber(args.YOU)),
+            Math.round(Cast.toNumber(args.CLASSICAL)),
+            Math.round(Cast.toNumber(args.QUANTUM))
+        );
     }
 
     getSteps () {

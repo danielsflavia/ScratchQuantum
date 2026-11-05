@@ -1,0 +1,6 @@
+# Python packages for the quantum server (quantum-server/server.py)
+# Versions match the setup that was tested (Python 3.14 on macOS, Apple Silicon).
+qiskit==2.6.1
+qiskit-aer==0.18.2
+flask==3.1.3
+flask-cors==6.0.5

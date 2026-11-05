@@ -5,10 +5,12 @@ import {defineMessages, intlShape, injectIntl} from 'react-intl';
 import {connect} from 'react-redux';
 import log from '../lib/log';
 import sharedMessages from './shared-messages';
+import {fetchGameData, fetchGameList, getGameIdFromUrl, setGameInUrl} from './quantum-games';
 
 import {
     LoadingStates,
     getIsLoadingUpload,
+    getIsShowingProject,
     getIsShowingWithoutId,
     onLoadedProject,
     requestProjectUpload
@@ -49,11 +51,27 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 'handleFinishedLoadingUpload',
                 'handleStartSelectingFileUpload',
                 'handleChange',
+                'handleSelectQuantumGame',
+                'loadQuantumGame',
                 'onload',
                 'removeFileObjects'
             ]);
+            // quantum-games: ?game=<id> in the address bar loads that game once the editor is ready
+            this.pendingGameId = getGameIdFromUrl();
         }
         componentDidUpdate (prevProps) {
+            if (this.pendingGameId && getIsShowingProject(this.props.loadingState)) {
+                const gameId = this.pendingGameId;
+                this.pendingGameId = null;
+                fetchGameList().then(games => {
+                    const game = games.find(g => g.id === gameId);
+                    if (game) {
+                        this.handleSelectQuantumGame(game, {skipConfirm: true});
+                    } else {
+                        log.warn(`Unknown game in ?game=${gameId}`);
+                    }
+                }).catch(error => log.warn(error));
+            }
             if (this.props.isLoadingUpload && !prevProps.isLoadingUpload) {
                 this.handleFinishedLoadingUpload(); // cue step 5 below
             }
@@ -123,6 +141,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         // step 5: called from componentDidUpdate when project state shows
         // that project data has finished "uploading" into the browser
         handleFinishedLoadingUpload () {
+            if (this.gameToLoad) {
+                this.loadQuantumGame(this.gameToLoad);
+                return;
+            }
             if (this.fileToUpload && this.fileReader) {
                 // begin to read data from the file. When finished,
                 // cues step 6 using the reader's onload callback
@@ -169,6 +191,53 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                     });
             }
         }
+        // ---- quantum-games: load a bundled game (from the Quantum Games menu or ?game=id) ----
+        handleSelectQuantumGame (game, options = {}) {
+            if (!game) return;
+            const {
+                intl,
+                isShowingWithoutId,
+                loadingState,
+                projectChanged,
+                userOwnsProject
+            } = this.props;
+            if (!getIsShowingProject(loadingState)) return;
+            let allowed = true;
+            if (!options.skipConfirm && (userOwnsProject || (projectChanged && isShowingWithoutId))) {
+                allowed = confirm( // eslint-disable-line no-alert
+                    intl.formatMessage(sharedMessages.replaceProjectWarning)
+                );
+            }
+            if (!allowed) return;
+            this.gameToLoad = game;
+            this.props.requestProjectUpload(loadingState);
+            this.props.closeFileMenu();
+        }
+        loadQuantumGame (game) {
+            this.gameToLoad = null;
+            let loadingSuccess = false;
+            fetchGameData(game).then(data => {
+                this.props.onLoadingStarted();
+                return this.props.vm.loadProject(data)
+                    .then(() => {
+                        this.props.onSetProjectTitle(game.title);
+                        setGameInUrl(game.id);
+                        loadingSuccess = true;
+                    })
+                    .catch(error => {
+                        log.warn(error);
+                        alert(this.props.intl.formatMessage(messages.loadError)); // eslint-disable-line no-alert
+                    })
+                    .then(() => {
+                        this.props.onLoadingFinished(this.props.loadingState, loadingSuccess);
+                    });
+            }, error => {
+                log.warn(error);
+                alert(this.props.intl.formatMessage(messages.loadError)); // eslint-disable-line no-alert
+                this.props.cancelFileUpload(this.props.loadingState);
+            });
+        }
+        // ---- end quantum-games ----
         // step 7: remove the <input> element from the DOM and clear reader and
         // fileToUpload reference, so those objects can be garbage collected
         removeFileObjects () {
@@ -201,6 +270,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 <React.Fragment>
                     <WrappedComponent
                         onStartSelectingFileUpload={this.handleStartSelectingFileUpload}
+                        onSelectQuantumGame={this.handleSelectQuantumGame}
                         {...componentProps}
                     />
                 </React.Fragment>

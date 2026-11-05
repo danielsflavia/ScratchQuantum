@@ -1,0 +1,13 @@
+[
+  "",
+  "Hi, I'm Qubit! Today you will learn about Quantum Information Science, or QIS. It is the study of how tiny quantum things, like atoms and light, can store, send and measure information in new ways. (Press SPACE)",
+  "QIS Area 1: Quantum COMPUTING. A normal computer checks a library one book at a time. A quantum computer can use special tricks to find the right book with far fewer checks. You will see this in the game! (Press SPACE)",
+  "QIS Area 2: Quantum COMMUNICATION. Think of a spy letter that self-destructs if anyone peeks. Quantum messages change when someone looks at them, so a snooper gets caught. (Press SPACE)",
+  "QIS Area 3: Quantum SENSING. A normal sensor is like a bright flashlight. A quantum sensor is like feeling in the dark with super-sensitive fingertips: it can notice tiny changes. (Press SPACE)",
+  "Outcome 1: QIS has already helped create technology you use. Quantum atomic clocks keep the time that GPS needs to find your location. (Press SPACE)",
+  "Outcome 2: QIS is creating new STEM careers! Physicists, coders, engineers and codemakers all work together on quantum technology. (Press SPACE)",
+  "Outcome 3: Learning QIS helps you understand modern science and explore jobs of the future. Now let's try a quantum computing search! (Press SPACE)",
+  "Your turn! Click every RED ball. Each click counts as one step. Try to take as few steps as you can!",
+  "Great job! Now watch a regular computer find the red balls. It checks one ball at a time, like reading every book in the library.",
+  "Now the quantum computer! It uses a quantum trick called Grover's search, running on a real quantum simulator, to find the red balls in just a few steps."
+]

@@ -1,0 +1,24 @@
+{
+    "games": [
+        {
+            "id": "quantum_tutorial_1",
+            "title": "Quantum Tutorial 1 (Ball Sorting)",
+            "description": "Meet Qubit the robot, learn what Quantum Information Science is, then race a quantum computer.",
+            "folder": "quantum_tutorial_1",
+            "project": "quantum_tutorial_1.sb3",
+            "extension": {
+                "id": "quantumtutorial1",
+                "folder": "scratch3_quantumtutorial1",
+                "name": "Quantum Tutorial 1 (Ball Sorting)",
+                "description": "Learn about quantum computers with a robot guide."
+            }
+        },
+        {
+            "id": "quantum_ball_sorter",
+            "title": "Ball Sorting Game",
+            "description": "Press 1 for the regular computer or 2 for the quantum computer.",
+            "project": "quantum_ball_sorter.sb3",
+            "legacy": true
+        }
+    ]
+}
