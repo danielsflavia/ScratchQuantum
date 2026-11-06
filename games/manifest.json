@@ -35,7 +35,7 @@
         },
         {
             "id": "vault_cracker",
-            "title": "Vault Cracker (Quantum Game)",
+            "title": "Vault Cracker",
             "description": "Crack vaults the regular way, one switch at a time, then with a quantum scan that finds the whole code in one try.",
             "folder": "vault_cracker",
             "project": "vault_cracker.sb3",
