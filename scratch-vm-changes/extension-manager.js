@@ -26,6 +26,8 @@ const builtinExtensions = {
     gdxfor: () => require('../extensions/scratch3_gdx_for'),
     quantum: () => require('../extensions/scratch3_quantum'),
     quantumtutorial1: () => require('../extensions/scratch3_quantumtutorial1'),
+    quantumtutorial2: () => require('../extensions/scratch3_quantumtutorial2'),
+    vaultcracker: () => require('../extensions/scratch3_vaultcracker'),
 };
 
 /**

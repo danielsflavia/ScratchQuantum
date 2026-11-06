@@ -21,9 +21,9 @@ A lesson link opens a game directly: `http://localhost:8601/?game=quantum_tutori
 | Folder | What it is |
 | --- | --- |
 | `games/` | **The source of truth for every game.** One folder per game, plus `manifest.json`, `_shared/` and `_template/`. |
-| `games/<id>/` | `extension.js` (the game's blocks), `lessons.json` (what the robot says), `project.sb3` (the Scratch project), optional `build_project.py` (regenerates the `.sb3`). |
+| `games/<id>/` | `extension.js` (the game's blocks), `lessons.json` (what the robot says), `project.sb3` (the Scratch project), `build_project.py` (regenerates the `.sb3`). |
 | `games/_shared/` | Code every game can use: `server.js` (talk to the Python server), `balls.js`, `lessons.js`. |
-| `tools/` | `sync_games.py` installs the games into the editor; `new_game.py` starts a new one. |
+| `tools/` | `sync_games.py` installs the games into the editor; `new_game.py` starts a new one; `sb3lib.py` is the helper library a game's `build_project.py` uses to generate its Scratch project. |
 | `quantum-server/` | The Flask + Qiskit server (`server.py`, `requirements.txt`). |
 | `scratch-gui-develop/` | The Scratch editor. Our changes: the Quantum Games menu and `projects/` (copied to `static/games/`). |
 | `scratch-vm/` | The Scratch engine (the official repo, so we cannot push to it). |
@@ -56,8 +56,9 @@ their files are never touched.
 1. The menu or `?game=<id>` loads the project from `scratch-gui-develop/projects/` (no download).
 2. The project's blocks use the game's extension (`quantumtutorial1_...`), registered in
    `scratch-vm/src/extension-support/extension-manager.js`.
-3. Quantum blocks send JSON to `http://localhost:5000/grover` (`games/_shared/server.js`), the Python
-   server runs the circuit on Qiskit Aer, and the result comes back to the block.
+3. Quantum blocks send JSON to the Python server (`games/_shared/server.js`): `/grover` for the ball
+   search, `/flip` for the one-qubit coin. The server runs the circuit on Qiskit Aer and the result
+   comes back to the block.
 4. If the server is not running, a quantum search reports `-1` steps.
 
 ## Troubleshooting
