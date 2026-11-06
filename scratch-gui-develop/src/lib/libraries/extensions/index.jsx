@@ -132,6 +132,46 @@ export default [
     {
         name: (
             <FormattedMessage
+                defaultMessage="Quantum Tutorial 2 (Superposition)"
+                description="Name for the 'Quantum Tutorial 2 (Superposition)' extension"
+                id="gui.extension.quantumtutorial2.name"
+            />
+        ),
+        extensionId: 'quantumtutorial2',
+        iconURL: quantumIconURL,
+        insetIconURL: quantumInsetIconURL,
+        description: (
+            <FormattedMessage
+                defaultMessage="Learn superposition and measurement with a quantum coin and a robot guide."
+                description="Description for the 'Quantum Tutorial 2 (Superposition)' extension"
+                id="gui.extension.quantumtutorial2.description"
+            />
+        ),
+        featured: true
+    },
+    {
+        name: (
+            <FormattedMessage
+                defaultMessage="Vault Cracker"
+                description="Name for the 'Vault Cracker' extension"
+                id="gui.extension.vaultcracker.name"
+            />
+        ),
+        extensionId: 'vaultcracker',
+        iconURL: quantumIconURL,
+        insetIconURL: quantumInsetIconURL,
+        description: (
+            <FormattedMessage
+                defaultMessage="Find a secret switch code the regular way, or with one quantum scan."
+                description="Description for the 'Vault Cracker' extension"
+                id="gui.extension.vaultcracker.description"
+            />
+        ),
+        featured: true
+    },
+    {
+        name: (
+            <FormattedMessage
                 defaultMessage="Video Sensing"
                 description="Name for the 'Video Sensing' extension"
                 id="gui.extension.videosensing.name"

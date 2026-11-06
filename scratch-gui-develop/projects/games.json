@@ -11,6 +11,18 @@
             "title": "Ball Sorting Game",
             "description": "Press 1 for the regular computer or 2 for the quantum computer.",
             "file": "quantum_ball_sorter.sb3"
+        },
+        {
+            "id": "quantum_tutorial_2",
+            "title": "Quantum Tutorial 2 (Superposition)",
+            "description": "Qubit the robot explains superposition with a spinning quantum coin that collapses when measured.",
+            "file": "quantum_tutorial_2.sb3"
+        },
+        {
+            "id": "vault_cracker",
+            "title": "Vault Cracker (Quantum Game)",
+            "description": "Crack vaults the regular way, one switch at a time, then with a quantum scan that finds the whole code in one try.",
+            "file": "vault_cracker.sb3"
         }
     ]
 }

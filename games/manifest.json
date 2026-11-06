@@ -19,6 +19,32 @@
             "description": "Press 1 for the regular computer or 2 for the quantum computer.",
             "project": "quantum_ball_sorter.sb3",
             "legacy": true
+        },
+        {
+            "id": "quantum_tutorial_2",
+            "title": "Quantum Tutorial 2 (Superposition)",
+            "description": "Qubit the robot explains superposition with a spinning quantum coin that collapses when measured.",
+            "folder": "quantum_tutorial_2",
+            "project": "quantum_tutorial_2.sb3",
+            "extension": {
+                "id": "quantumtutorial2",
+                "folder": "scratch3_quantumtutorial2",
+                "name": "Quantum Tutorial 2 (Superposition)",
+                "description": "Learn superposition and measurement with a quantum coin and a robot guide."
+            }
+        },
+        {
+            "id": "vault_cracker",
+            "title": "Vault Cracker (Quantum Game)",
+            "description": "Crack vaults the regular way, one switch at a time, then with a quantum scan that finds the whole code in one try.",
+            "folder": "vault_cracker",
+            "project": "vault_cracker.sb3",
+            "extension": {
+                "id": "vaultcracker",
+                "folder": "scratch3_vaultcracker",
+                "name": "Vault Cracker",
+                "description": "Find a secret switch code the regular way, or with one quantum scan."
+            }
         }
     ]
 }
