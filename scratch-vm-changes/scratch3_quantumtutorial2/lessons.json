@@ -1,12 +1,12 @@
 [
   "",
-  "Hi, I'm Qubit! Today you will learn about SUPERPOSITION, one of the strangest ideas in quantum science. (Press SPACE)",
-  "Here is a regular coin lying on a table. It is heads OR tails, never both. Scientists call that one definite state. (Press SPACE)",
-  "Now look at a quantum coin! Tiny things like atoms and particles of light can be in a superposition: heads AND tails at the same time! (Press SPACE)",
-  "That is SUPERPOSITION. To find out which one it is, we have to measure it, which means looking at it. Ready? (Press SPACE to measure)",
-  "The measurement made the quantum coin pick ONE side. Scientists say the superposition collapsed. (Press SPACE)",
-  "Your turn! Press SPACE to flip the quantum coin and watch it collapse. Do it 10 times!",
-  "Now let's measure the quantum coin 1000 times at once! (Press SPACE)",
+  "Hi, I'm Qubit! Today: SUPERPOSITION, one of the strangest ideas in quantum science. (Press SPACE)",
+  "A regular coin is heads OR tails. It is always one or the other. (Press SPACE)",
+  "A quantum coin is different. Before anyone looks, it is a mix of heads and tails that is not decided yet. That is SUPERPOSITION! (Press SPACE)",
+  "To find out what it is, we MEASURE it, which means we look. Press SPACE to measure!",
+  "It picked ONE side. Measuring made the mix collapse into a single answer. Press SPACE to flip it again!",
+  "Same or different? You could not know ahead of time. Now let's measure it a LOT. (Press SPACE)",
+  "Measuring 1000 quantum coins...",
   "Remember: before you measure, a qubit can be in superposition. After you measure, it is just 0 or 1, like heads or tails! Click the green flag to play again.",
   "The quantum server is not running. Start it, then click the green flag to try again."
 ]
