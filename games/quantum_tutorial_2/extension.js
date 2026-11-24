@@ -7,8 +7,8 @@ const {postJson} = require('../quantum_common/server');
 const {lessonAt} = require('../quantum_common/lessons');
 
 // Lesson text lives in lessons.json next to this file. Edit it there, not here.
-// 1 = hello, 2 = regular coin, 3 = superposition, 4 = measuring, 5 = collapse, 6 = your turn,
-// 7 = measure 1000 times, 8 = wrap-up, 9 = "server not running".
+// 1 = hello, 2 = regular coin, 3 = superposition, 4 = measuring, 5 = collapse + flip again,
+// 6 = same or different, 7 = measuring 1000, 8 = wrap-up, 9 = "server not running".
 const LESSONS = require('./lessons.json');
 
 const blockIconURI = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxOCIgZmlsbD0iIzRDOTdGRiIvPjwvc3ZnPg==';
@@ -69,18 +69,25 @@ class Scratch3QuantumTutorial2Blocks {
                     text: 'tails in batch'
                 },
                 {
+                    opcode: 'headsBar',
+                    blockType: BlockType.REPORTER,
+                    text: 'heads bar [STEP]',
+                    arguments: {
+                        STEP: {type: ArgumentType.NUMBER, defaultValue: 0}
+                    }
+                },
+                {
+                    opcode: 'tailsBar',
+                    blockType: BlockType.REPORTER,
+                    text: 'tails bar [STEP]',
+                    arguments: {
+                        STEP: {type: ArgumentType.NUMBER, defaultValue: 0}
+                    }
+                },
+                {
                     opcode: 'batchMessage',
                     blockType: BlockType.REPORTER,
                     text: 'batch message'
-                },
-                {
-                    opcode: 'summaryMessage',
-                    blockType: BlockType.REPORTER,
-                    text: 'summary message heads [HEADS] tails [TAILS]',
-                    arguments: {
-                        HEADS: {type: ArgumentType.NUMBER, defaultValue: 0},
-                        TAILS: {type: ArgumentType.NUMBER, defaultValue: 0}
-                    }
                 }
             ]
         };
@@ -122,10 +129,27 @@ class Scratch3QuantumTutorial2Blocks {
         return this._batch.tails;
     }
 
+    // Bar costume name ('bar0'..'bar20') for one side. STEP counts up 0..20 so the bar grows
+    // until it reaches its final height (the share of all measurements, 50% = bar10).
+    _bar (count, step) {
+        const total = this._batch.heads + this._batch.tails;
+        const finalHeight = total ? Math.round(20 * count / total) : 0;
+        const now = Math.min(Math.max(0, Math.round(Cast.toNumber(step))), finalHeight);
+        return `bar${now}`;
+    }
+
+    headsBar (args) {
+        return this._bar(this._batch.heads, args.STEP);
+    }
+
+    tailsBar (args) {
+        return this._bar(this._batch.tails, args.STEP);
+    }
+
     batchMessage () {
         const {heads, tails} = this._batch;
-        return `${heads + tails} measurements: ${heads} heads and ${tails} tails. Every single flip was a ` +
-            'surprise, but the pattern is close to half and half. That is probability! (Press SPACE)';
+        return `${heads} heads and ${tails} tails out of ${heads + tails}. Every single flip was a surprise, ` +
+            'but together they make a pattern: about half and half. That is probability! (Press SPACE)';
     }
 
     lastResult () {
@@ -138,13 +162,6 @@ class Scratch3QuantumTutorial2Blocks {
 
     lessonText (args) {
         return lessonAt(LESSONS, Math.round(Cast.toNumber(args.NUMBER)));
-    }
-
-    summaryMessage (args) {
-        const heads = Math.round(Cast.toNumber(args.HEADS));
-        const tails = Math.round(Cast.toNumber(args.TAILS));
-        return `You measured ${heads + tails} times and got ${heads} heads and ${tails} tails. ` +
-            'With only a few flips the counts can be uneven, and you could not predict any single one. (Press SPACE)';
     }
 }
 

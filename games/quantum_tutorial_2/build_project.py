@@ -2,7 +2,7 @@
 #     python3 games/quantum_tutorial_2/build_project.py
 # Flow: Qubit talks (SPACE to continue). A regular coin shows "heads OR tails"; then the quantum coin spins
 # in superposition ("heads AND tails at the same time") and collapses when measured (real Qiskit Aer).
-# The student then flips it 10 times and sees the counts.
+# The student flips it twice, then watches 1000 measurements grow into two bars (about half and half).
 # Scratch coordinates: x = svg_x - 240, y = 180 - svg_y.
 import os
 import sys
@@ -13,10 +13,9 @@ import sb3lib as S  # noqa: E402
 
 EXT = 'quantumtutorial2'
 OUT = os.path.join(HERE, 'project.sb3')
-FLIPS = 10  # how many times the student flips the quantum coin
 
-HEADS, TAILS, SPIN = ('var_heads', 'Heads'), ('var_tails', 'Tails'), ('var_spin', 'spinning')
-BC = {n: 'bc_' + n for n in ('showRegular', 'spinSuper', 'measure', 'collapsed')}
+SPIN, GROW = ('var_spin', 'spinning'), ('var_grow', 'bar step')
+BC = {n: 'bc_' + n for n in ('showRegular', 'spinSuper', 'measure', 'collapsed', 'bars', 'barStep')}
 
 
 def sv(b, v, value=0):
@@ -111,7 +110,7 @@ def at(svg_x, svg_y):
 # ---- scripts ---------------------------------------------------------------
 def stage_blocks():
     b = {}
-    S.script(b, S.when_flag(b), [S.switch_backdrop(b, 'Lab'), sv(b, HEADS), sv(b, TAILS), sv(b, SPIN)], 20, 20)
+    S.script(b, S.when_flag(b), [S.switch_backdrop(b, 'Lab'), sv(b, SPIN), sv(b, GROW)], 20, 20)
     return b
 
 
@@ -124,12 +123,11 @@ def coin_blocks():
              [sv(b, SPIN, 0), S.switch_costume(b, 'heads'), S.show(b)], 20, 250)
     S.script(b, S.when_receive(b, 'spinSuper', BC['spinSuper']),
              [sv(b, SPIN, 1), S.show(b)], 20, 350)
-    result_is_heads = S.equals(b, S.slot(ext(b, 'lastResult')), S.text('heads'))
+    S.script(b, S.when_receive(b, 'bars', BC['bars']), [sv(b, SPIN, 0), S.hide(b)], 20, 550)
     S.script(b, S.when_receive(b, 'measure', BC['measure']), [
         sv(b, SPIN, 0), ext(b, 'measureQuantum'),
         S.if_(b, S.not_(b, ext(b, 'serverFailed')), [
             S.switch_costume_to(b, ext(b, 'lastResult')),
-            S.if_else(b, result_is_heads, [cv(b, HEADS)], [cv(b, TAILS)]),
             S.broadcast(b, 'collapsed', BC['collapsed'])])], 20, 450)
     return b
 
@@ -137,7 +135,8 @@ def coin_blocks():
 def caption_blocks():
     b = {}
     S.script(b, S.when_flag(b), [S.switch_costume(b, 'blank')], 20, 20)
-    for k, (msg, name) in enumerate((('showRegular', 'regular'), ('spinSuper', 'super'), ('collapsed', 'collapse'))):
+    for k, (msg, name) in enumerate((('showRegular', 'regular'), ('spinSuper', 'super'), ('collapsed', 'collapse'),
+                                     ('bars', 'pattern'))):
         S.script(b, S.when_receive(b, msg, BC[msg]), [S.switch_costume(b, name)], 20, 120 + 100 * k)
     return b
 
@@ -148,29 +147,52 @@ def qubit_blocks():
     def fail_check():
         return S.if_(b, ext(b, 'serverFailed'), [say_lesson(b, 9), S.stop_all(b)])
 
-    def flip_once():
-        return S.wait_for_key(b) + [S.broadcast(b, 'spinSuper', BC['spinSuper']), S.wait(b, 1.4),
-                                     S.broadcast_wait(b, 'measure', BC['measure']), fail_check(), S.wait(b, 0.5)]
+    def flip():
+        return [S.broadcast(b, 'spinSuper', BC['spinSuper']), S.wait(b, 1.4),
+                S.broadcast_wait(b, 'measure', BC['measure']), fail_check()]
 
     body = [say_lesson(b, 1)] + S.wait_for_key(b) + [
         S.broadcast(b, 'showRegular', BC['showRegular']), say_lesson(b, 2)] + S.wait_for_key(b) + [
         S.broadcast(b, 'spinSuper', BC['spinSuper']), say_lesson(b, 3)] + S.wait_for_key(b) + [
         say_lesson(b, 4)] + S.wait_for_key(b) + [
         S.wait(b, 0.2), S.broadcast_wait(b, 'measure', BC['measure']), fail_check(),
-        say_lesson(b, 5)] + S.wait_for_key(b) + [
-        say_lesson(b, 6), S.repeat(b, FLIPS, flip_once()),
-        S.say(b, S.slot(ext(b, 'summaryMessage', {'HEADS': getv(b, HEADS), 'TAILS': getv(b, TAILS)})))
-    ] + S.wait_for_key(b) + [
-        say_lesson(b, 7)] + S.wait_for_key(b) + [
-        S.broadcast(b, 'spinSuper', BC['spinSuper']), S.wait(b, 1.5),
+        say_lesson(b, 5)] + S.wait_for_key(b) + flip() + [
+        say_lesson(b, 6)] + S.wait_for_key(b) + [
+        say_lesson(b, 7), S.broadcast(b, 'spinSuper', BC['spinSuper']), S.wait(b, 1.2),
         ext(b, 'measureBatch', {'COUNT': S.num(1000)}), fail_check(),
+        sv(b, GROW, 0), S.broadcast(b, 'bars', BC['bars']), S.wait(b, 0.5),
+        S.repeat(b, 20, [cv(b, GROW), S.broadcast(b, 'barStep', BC['barStep']), S.wait(b, 0.12)]),
         S.say(b, S.slot(ext(b, 'batchMessage')))] + S.wait_for_key(b) + [say_lesson(b, 8)]
     S.script(b, S.when_flag(b), body, 20, 20)
     return b
 
 
+def bar_blocks(reporter):
+    b = {}
+    S.script(b, S.when_flag(b), [S.hide(b)], 20, 20)
+    S.script(b, S.when_receive(b, 'bars', BC['bars']), [S.switch_costume(b, 'bar0'), S.show(b)], 20, 120)
+    S.script(b, S.when_receive(b, 'barStep', BC['barStep']),
+             [S.switch_costume_to(b, ext(b, reporter, {'STEP': getv(b, GROW)}))], 20, 220)
+    return b
+
+
+def bar_svg(h, fill, edge, letter, num_fill):
+    # 60 wide; a 26px label strip at the bottom, the bar grows up from it (7px per step)
+    bar = h * 7
+    total = bar + 26
+    rect = (f'<rect x="6" y="0" width="48" height="{bar}" rx="4" fill="{fill}" stroke="{edge}" stroke-width="2"/>'
+            if bar else '')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="60" height="{total}" viewBox="0 0 60 {total}">{rect}'
+            f'<text x="30" y="{total - 6}" text-anchor="middle" {FONT} font-size="20" font-weight="bold" '
+            f'fill="{num_fill}">{letter}</text></svg>')
+
+
+def bar_costumes(fill, edge, letter, num_fill):
+    return [S.costume(f'bar{h}', bar_svg(h, fill, edge, letter, num_fill), 30, h * 7 + 26) for h in range(21)]
+
+
 # ---- assemble --------------------------------------------------------------
-variables = {v[0]: [v[1], 0] for v in (HEADS, TAILS, SPIN)}
+variables = {v[0]: [v[1], 0] for v in (SPIN, GROW)}
 stage = S.stage(stage_blocks(), [S.costume('Lab', backdrop(), 240, 180)], variables,
                 {bid: name for name, bid in BC.items()})
 coin_sprite = S.sprite('Quantum coin', coin_blocks(), [
@@ -182,10 +204,14 @@ coin_sprite = S.sprite('Quantum coin', coin_blocks(), [
 caption_sprite = S.sprite('Caption', caption_blocks(), [
     S.costume('blank', BLANK, 1, 1),
     S.costume('regular', caption('#E3F2FD', '#1565C0', 'A REGULAR COIN', 'heads OR tails, never both'), 110, 23),
-    S.costume('super', caption('#EDE7F6', '#5E35B1', 'SUPERPOSITION', 'heads AND tails at the same time', 17), 110, 23),
-    S.costume('collapse', caption('#E8F5E9', '#2E7D32', 'MEASURED!', 'the superposition collapsed to one answer'), 110, 23)],
+    S.costume('super', caption('#EDE7F6', '#5E35B1', 'SUPERPOSITION', 'a mix of heads and tails', 17), 110, 23),
+    S.costume('collapse', caption('#E8F5E9', '#2E7D32', 'MEASURED!', 'the superposition collapsed to one answer'), 110, 23),
+    S.costume('pattern', caption('#FFF8E1', '#EF9F27', 'THE PATTERN', 'about half heads, half tails'), 110, 23)],
     *at(355, 90), size=100, layer=3)
 qubit = S.sprite('Qubit', qubit_blocks(), [S.costume('robot', QUBIT_SVG, 40, 50)], *at(90, 275), size=80, layer=4)
 
-monitors = [S.monitor(HEADS[0], HEADS[1], 262, 300), S.monitor(TAILS[0], TAILS[1], 362, 300)]
-S.write_sb3(OUT, [stage, coin_sprite, caption_sprite, qubit], [EXT], monitors)
+heads_bar = S.sprite('Heads bar', bar_blocks('headsBar'), bar_costumes('#F5C542', '#B8860B', 'H', '#7A5A00'),
+                     *at(305, 330), size=100, layer=2, visible=False)
+tails_bar = S.sprite('Tails bar', bar_blocks('tailsBar'), bar_costumes('#CFD8DC', '#607D8B', 'T', '#37474F'),
+                     *at(405, 330), size=100, layer=2, visible=False)
+S.write_sb3(OUT, [stage, coin_sprite, heads_bar, tails_bar, caption_sprite, qubit], [EXT])
